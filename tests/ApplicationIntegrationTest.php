@@ -14,6 +14,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Solo\Application\Application;
 use Solo\Application\Config;
 use Solo\Application\Exception\RoutingException;
+use Solo\Application\RoutingErrorHandlerInterface;
 use Solo\Application\RoutingErrorMiddleware;
 use Solo\Application\RoutingMiddleware;
 use Solo\Application\Tests\Fixtures\DelegatingContainer;
@@ -161,6 +162,35 @@ final class ApplicationIntegrationTest extends TestCase
         });
 
         $this->assertSame('custom 404', (string) $app->handle($this->request('GET', '/missing'))->getBody());
+    }
+
+    public function testTypedFallbackHandlesOnlyErrorsThatEscapeThePipeline(): void
+    {
+        $fallback = new class implements RoutingErrorHandlerInterface {
+            public function process(
+                ServerRequestInterface $request,
+                RequestHandlerInterface $handler,
+            ): ResponseInterface {
+                try {
+                    return $handler->handle($request);
+                } catch (RoutingException $e) {
+                    return $e->applyTo((new Psr17Factory())->createResponse())->withHeader('X-Fallback', 'yes');
+                }
+            }
+        };
+
+        $app = $this->app();
+        $app->container->set(RoutingErrorHandlerInterface::class, static fn() => $fallback);
+        $response = $app->handle($this->request('POST', '/users/1'));
+        $this->assertSame(405, $response->getStatusCode());
+        $this->assertSame('GET, HEAD', $response->getHeaderLine('Allow'));
+        $this->assertSame('yes', $response->getHeaderLine('X-Fallback'));
+
+        $app = $this->app(middleware: [RoutingErrorMiddleware::class, RoutingMiddleware::class]);
+        $app->container->set(RoutingErrorHandlerInterface::class, static fn() => $fallback);
+        $response = $app->handle($this->request('GET', '/missing'));
+        $this->assertSame(404, $response->getStatusCode());
+        $this->assertFalse($response->hasHeader('X-Fallback'));
     }
 
     public function testHeadIsAnsweredByGetRoute(): void

@@ -39,6 +39,11 @@ final readonly class Application implements RequestHandlerInterface
             $container->get(ResponseFactoryInterface::class),
         ));
 
+        // Prevent autowiring Router (including through UrlGenerator) until the route table exists.
+        $container->set(Router::class, static fn() => throw new LogicException(
+            'Router cannot be resolved before the router is built'
+        ));
+
         // Providers can override this factory, but the router only exists after they run.
         /** @var Router|null $router */
         $router = null;
@@ -52,6 +57,11 @@ final readonly class Application implements RequestHandlerInterface
         $container->set(RoutingErrorMiddleware::class, static fn() => new RoutingErrorMiddleware(
             $container->get(ResponseFactoryInterface::class),
         ));
+        // The fallback around the pipeline. By default it follows the RoutingErrorMiddleware binding.
+        $container->set(
+            RoutingErrorHandlerInterface::class,
+            static fn() => $container->get(RoutingErrorMiddleware::class),
+        );
 
         $this->registerProviders();
         $router = (new RouteLoader($config, $container))->load();
@@ -91,7 +101,7 @@ final readonly class Application implements RequestHandlerInterface
             ->addFromArray($this->config->middleware);
 
         // Answers a routing error that no middleware caught, outside every middleware
-        return $this->container->get(RoutingErrorMiddleware::class)->process($request, $pipeline);
+        return $this->container->get(RoutingErrorHandlerInterface::class)->process($request, $pipeline);
     }
 
     public function run(?ServerRequestInterface $request = null): void

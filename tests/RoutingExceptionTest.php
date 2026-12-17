@@ -72,6 +72,15 @@ final class RoutingExceptionTest extends TestCase
         );
     }
 
+    public function testMessagesDistinguishLiteralEscapesFromControlCharacters(): void
+    {
+        $literal = new RouteNotFoundException('GET', '/files/a\nb');
+        $lineBreak = new RouteNotFoundException('GET', "/files/a\nb");
+
+        $this->assertSame('No route matches GET /files/a\\\\nb', $literal->getMessage());
+        $this->assertSame('No route matches GET /files/a\nb', $lineBreak->getMessage());
+    }
+
     public function testSubclassCanChainThePreviousException(): void
     {
         $previous = new RuntimeException('Tenant lookup failed');

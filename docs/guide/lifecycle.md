@@ -41,11 +41,11 @@ ResponseInterface  →  returned by handle(), emitted by run()
 The constructor runs four steps in order:
 
 1. **Container.** The container you pass, or a new `Solo\Container\Container`. Without either, the constructor throws `RuntimeException`.
-2. **Core services.** `Application` registers factories for `Config`, `Psr\Container\ContainerInterface`, `Solo\Contracts\Container\WritableContainerInterface`, `RouteDispatcher`, `RoutingMiddleware` and `RoutingErrorMiddleware`. Nothing is created yet.
+2. **Core services.** `Application` registers factories for `Config`, `Psr\Container\ContainerInterface`, `Solo\Contracts\Container\WritableContainerInterface`, `RouteDispatcher`, `RoutingMiddleware`, `RoutingErrorMiddleware` and `RoutingErrorHandlerInterface`. A temporary factory for `Router` reports premature lookups.
 3. **Providers.** Each class in `Config::$providers` is instantiated without arguments, and its `register()` method is called with the container, in list order.
-4. **Router.** `Application` creates a `Solo\Router\RouteCollector`, calls the callable returned by `routes.php` with the collector and the container, and builds the router. With [`routesCachePath`](/features/route-cache) set, it loads the router from the cache file instead and runs `routes.php` only when the file has to be written. The router is kept as `$app->router` and registered in the container as `Solo\Router\Router`.
+4. **Router.** `Application` creates a `Solo\Router\RouteCollector`, calls the callable returned by `routes.php` with the collector and the container, and builds the router. With [`routesCachePath`](/features/route-cache) set, it tries to load the cached router first. An unreadable cache makes the application run `routes.php` without rewriting the file. The router is kept as `$app->router` and registered in the container as `Solo\Router\Router`.
 
-Providers run before the routes, so `routes.php` can take services from the container. The router is registered after the providers, so a provider must not resolve it inside `register()`: take it in a factory that runs later, see [service providers](/features/service-providers#services-that-need-the-router).
+Providers run before the routes, so `routes.php` can take services from the container. Resolve the router in a [factory that runs after bootstrap](/features/service-providers#services-that-need-the-router).
 
 Every configuration error surfaces here, in the constructor, before any request is handled:
 
@@ -53,9 +53,9 @@ Every configuration error surfaces here, in the constructor, before any request 
 |---------|-----------|
 | No container passed and `solophp/container` not installed | `RuntimeException` |
 | A provider without a public `register()` method | `InvalidArgumentException` |
-| Resolving the built-in `RoutingMiddleware` before the router is built | `LogicException` |
+| Resolving `Router` or the built-in `RoutingMiddleware` before the router is built | `LogicException` |
 | `routesPath` does not exist | `RuntimeException` |
-| The cache would overwrite the routes file | `InvalidArgumentException` |
+| The cache path points to an unrecognized file | `RuntimeException` |
 | `routes.php` does not return a callable | `UnexpectedValueException` |
 | Invalid routes, such as a duplicate name or path | `InvalidArgumentException` from `build()` |
 | A closure or an object in a route when the route cache is written | `LogicException` |
@@ -65,7 +65,7 @@ Every configuration error surfaces here, in the constructor, before any request 
 `handle()` takes a `ServerRequestInterface` and returns a `ResponseInterface`:
 
 1. It creates a [`MiddlewarePipeline`](/api/middleware-pipeline) whose final handler is the `RouteDispatcher` from the container, and adds `Config::$middleware` to it.
-2. It passes the request to the pipeline through the `RoutingErrorMiddleware` from the container, so a routing error that no middleware caught still becomes a response. See [routing errors](/features/routing-errors#the-fallback).
+2. It wraps the pipeline in the [fallback](/features/routing-errors#the-fallback) from the container. This is the `RoutingErrorHandlerInterface` entry, by default the `RoutingErrorMiddleware` entry.
 3. Global middleware run in list order. A class name or another container ID is resolved when the request reaches it.
 4. [`RoutingMiddleware`](/features/routing) resolves the route, writes the route to the request attributes and runs the route middleware: group middleware from the outermost group in, then the route's own.
 5. Global middleware listed after `RoutingMiddleware` run next and can read the route.
@@ -105,6 +105,7 @@ If `handler` is missing, for example because no routing middleware is listed, th
 | `Solo\Application\RouteDispatcher` | Dispatcher using your `ResponseFactoryInterface` |
 | `Solo\Application\RoutingMiddleware` | Routing middleware holding `$app->router` |
 | `Solo\Application\RoutingErrorMiddleware` | Error middleware using your `ResponseFactoryInterface` |
+| `Solo\Application\RoutingErrorHandlerInterface` | The fallback around the whole pipeline: the `RoutingErrorMiddleware` entry |
 | `Solo\Router\Router` | `$app->router`, registered after the providers |
 
 Your providers register the rest:

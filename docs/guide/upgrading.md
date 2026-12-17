@@ -1,13 +1,13 @@
 # Upgrading from 3.x
 
-Version 4.0.1 requires PHP 8.3 or later, builds the router with [Solo Router 4](https://solophp.github.io/Router/) instead of taking it from the container, and throws routing errors instead of answering them with empty responses. Projects on PHP 8.2 can stay on 3.x. Coming from 4.0.0, an earlier state of this release, see [from 4.0.0](#from-4-0-0).
+Version 4.1 requires PHP 8.3 or later, builds the router with [Solo Router](https://solophp.github.io/Router/) 4.3 or later instead of taking it from the container, and throws routing errors instead of answering them with empty responses. Projects on PHP 8.2 can stay on 3.x. Coming from 4.0.0, an earlier state of this release, see [from 4.0.0](#from-4-0-0).
 
 ## Dependencies
 
-`solophp/router` `^4.0` is now a dependency of `solophp/application`. Raise your own `solophp/router` requirement together with the application, or drop it if you do not use the router directly:
+`solophp/router` `^4.3` is now a dependency of `solophp/application`. Raise your own `solophp/router` requirement together with the application, or drop it if you do not use the router directly:
 
 ```bash
-composer require "solophp/application:^4.0.1" "solophp/router:^4.0"
+composer require "solophp/application:^4.1" "solophp/router:^4.3"
 ```
 
 The router contracts of `solophp/contracts`, `RouterInterface` and `AllowedMethodsInterface`, are no longer used. The container and the emitter still come through `WritableContainerInterface` and `EmitterInterface`.
@@ -51,7 +51,7 @@ A service that took `RouteCollector` or `RouterInterface` from the container, fo
 // 3.x
 public function __construct(private RouteCollector $routes) {}
 
-// 4.0.1
+// 4.1
 public function __construct(private Router $router) {}
 ```
 
@@ -109,7 +109,7 @@ return $response->getStatusCode() === 404 ? $this->notFoundPage() : $response;
 ```
 
 ```php
-// 4.0.1
+// 4.1
 try {
     return $handler->handle($request);
 } catch (RouteNotFoundException) {
@@ -123,7 +123,7 @@ A `404` that a controller returns itself is a response, not an exception, and pa
 
 4.0.0, published on 17 October 2026, is an earlier state of this release. It already throws routing errors, so the [routing exceptions](#routing-exceptions) part of this guide is done, but it takes a `solophp/router` 3.5 router from the container and supports PHP 8.2. Follow the [router](#router) part:
 
-- move to PHP 8.3 and require `"solophp/application:^4.0.1"` together with `"solophp/router:^4.0"`;
+- move to PHP 8.3 and require `"solophp/application:^4.1"` together with `"solophp/router:^4.3"`;
 - remove the `RouterInterface` and `RouteCollector` bindings from your providers;
 - type-hint `routes.php` with `RouteCollector` and make the services that use the router take `Solo\Router\Router`.
 
@@ -132,7 +132,7 @@ A `404` that a controller returns itself is a response, not an exception, and pa
 ## Checklist
 
 - PHP 8.3 or later
-- `solophp/application` `^4.0.1`; `solophp/router` `^4.0` or removed from your `composer.json`
+- `solophp/application` `^4.1`; `solophp/router` `^4.3` or removed from your `composer.json`
 - No `RouterInterface` or `RouteCollector` bindings in providers
 - `routes.php` type-hinted with `RouteCollector` and valid for Solo Router 4
 - Services that need the router take `Solo\Router\Router`

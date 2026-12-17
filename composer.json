@@ -28,7 +28,7 @@
     "psr/http-server-middleware": "^1.0",
     "psr/http-factory": "^1.1",
     "solophp/contracts": "^1.1",
-    "solophp/router": "^4.0"
+    "solophp/router": "^4.3"
   },
   "suggest": {
     "solophp/container": "Default container implementation",

@@ -58,11 +58,11 @@ features:
 }
 </style>
 
-## Version 4.0.1
+## Version 4.1.0
 
-Solo Application 4.0.1 requires PHP 8.3 or later. It creates the `RouteCollector`, calls your `routes.php` and builds the router with [Solo Router 4](https://solophp.github.io/Router/), keeps it in a [route cache](/features/route-cache) if you ask it to, and throws [routing errors](/features/routing-errors) instead of answering them with empty responses. Upgrading from 3.x? Read the [upgrade guide](/guide/upgrading).
+Solo Application 4.1.0 requires PHP 8.3 or later. It creates the `RouteCollector`, calls your `routes.php` and builds the router with [Solo Router](https://solophp.github.io/Router/) 4.3 or later, keeps it in a [route cache](/features/route-cache) if you ask it to, and throws [routing errors](/features/routing-errors) instead of answering them with empty responses. Upgrading from 3.x? Read the [upgrade guide](/guide/upgrading).
 
-4.0.0, published on 17 October 2026, is an earlier state of this release that still takes the router from the container: install 4.0.1 or later.
+4.0.0, published on 17 October 2026, is an earlier state of this release that still takes the router from the container: install 4.1.0 or later.
 
 ## Quick Example
 
@@ -124,7 +124,7 @@ final class UserController
 `HttpServiceProvider` registers the PSR-17 factory, the incoming request and the emitter: see the [quick start](/guide/quick-start).
 
 ```bash
-composer require "solophp/application:^4.0.1"
+composer require "solophp/application:^4.1"
 ```
 
 **Requirements:** PHP 8.3 or later, a PSR-7/PSR-17 implementation, a container and an HTTP emitter. See [installation](/guide/installation).

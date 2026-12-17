@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Solo\Application;
 
-use InvalidArgumentException;
 use RuntimeException;
 use Solo\Contracts\Container\WritableContainerInterface;
 use Solo\Router\RouteCache;
@@ -42,12 +41,6 @@ final readonly class RouteLoader
             throw new RuntimeException("Routes file not found: $path");
         }
 
-        // Check only on a cache miss. Even a file:// URI or a symlink can point back to the source.
-        $cachePath = $this->config->routesCachePath;
-        if ($cachePath !== null && self::sameFile($file, $cachePath)) {
-            throw new InvalidArgumentException("routesCachePath must differ from routesPath: $file");
-        }
-
         // Keep $this out of the routes file.
         $register = (static fn(): mixed => require $file)();
         if (!is_callable($register)) {
@@ -59,17 +52,5 @@ final readonly class RouteLoader
         }
 
         $register($routes, $this->container);
-    }
-
-    private static function sameFile(string $file, string $cachePath): bool
-    {
-        if (!is_file($cachePath)) {
-            return false;
-        }
-
-        $source = stat($file);
-        $cache = @stat($cachePath); // A deploy can clear it between is_file() and stat().
-        return $source !== false && $cache !== false
-            && $source['dev'] === $cache['dev'] && $source['ino'] === $cache['ino'];
     }
 }

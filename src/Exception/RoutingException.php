@@ -53,10 +53,11 @@ abstract class RoutingException extends RuntimeException
     }
 
     /**
-     * Escape control characters in the request method and path to keep each message on one log line.
+     * Escapes control characters, to keep each message on one log line, and backslashes,
+     * so a literal "\n" stays distinct from an escaped line break.
      */
     protected static function printable(string $value): string
     {
-        return addcslashes($value, "\0..\37\177");
+        return addcslashes($value, "\\\0..\37\177");
     }
 }

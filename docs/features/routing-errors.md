@@ -16,7 +16,7 @@ All three are in `Solo\Application\Exception` and extend `RoutingException`, a `
 - the headers the response must carry: `getHeaders()`, such as `['Allow' => ['GET', 'HEAD']]`;
 - `applyTo($response)`, which puts both on a response and keeps its body and other headers.
 
-`MethodNotAllowedException::getAllowedMethods()` lists the allowed methods. Messages name the request, such as `No route matches GET /missing`, and escape control characters in the method and path to keep the message on one log line.
+`MethodNotAllowedException::getAllowedMethods()` lists the allowed methods. Messages name the request, such as `No route matches GET /missing`. They escape control characters and backslashes in the method and path so that a literal `\n` stays distinct from a line break.
 
 There are three ways to turn these exceptions into responses.
 
@@ -51,11 +51,11 @@ To answer them in your own format, catch `RoutingException` in your error middle
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Solo\Application\Exception\RoutingException;
+use Solo\Application\RoutingErrorHandlerInterface;
 
-final class ErrorHandlerMiddleware implements MiddlewareInterface
+final class ErrorHandlerMiddleware implements RoutingErrorHandlerInterface
 {
     public function __construct(private readonly ResponseFactoryInterface $responses)
     {
@@ -111,22 +111,24 @@ A handler that takes the status from `getCode()` gets it right, but has to add `
 
 ## The fallback
 
-`Application::handle()` answers a `RoutingException` that nothing caught with the `RoutingErrorMiddleware` from the container. It wraps the whole pipeline, so none of your middleware see that response: with neither of the options above, CORS headers, security headers and access logs miss `404`, `405` and `400` responses.
+`Application::handle()` wraps the whole pipeline in the `RoutingErrorHandlerInterface` from the container. By default that entry resolves to `RoutingErrorMiddleware`. Any `RoutingException` that escapes the pipeline becomes an empty response with the right status and headers.
 
-If your container accepts a different implementation under a class name, a provider can replace both the fallback and any listed `RoutingErrorMiddleware::class` entry with the same service.
-
-::: warning Solo Container 4
-The example below is incompatible with `solophp/container` 4. It [checks the service type](/features/service-providers#replacing-services) and requires an instance of the final class `RoutingErrorMiddleware`. To customize responses, place [your own error middleware](#rendering-errors-yourself) before `RoutingMiddleware`.
-:::
+To customize this response, register the [JSON middleware above](#rendering-errors-yourself) as `RoutingErrorHandlerInterface` in a provider, or after the constructor. This interface extends PSR-15 `MiddlewareInterface` and works with Solo Container 4.
 
 ```php
+use Psr\Container\ContainerInterface;
+use Psr\Http\Message\ResponseFactoryInterface;
+use Solo\Application\RoutingErrorHandlerInterface;
+
 $container->set(
-    RoutingErrorMiddleware::class,
-    fn(ContainerInterface $c) => new JsonRoutingErrorMiddleware($c->get(ResponseFactoryInterface::class)),
+    RoutingErrorHandlerInterface::class,
+    static fn(ContainerInterface $c) => new ErrorHandlerMiddleware($c->get(ResponseFactoryInterface::class)),
 );
 ```
 
-The service must implement `MiddlewareInterface`.
+This binding replaces the default fallback. A `RoutingErrorMiddleware::class` entry in the middleware list still catches exceptions first. Omit that entry to let the fallback render them.
+
+The fallback runs outside the pipeline. If CORS, security headers or access logs need to see these responses, put the error handler [inside the pipeline](#rendering-errors-yourself) instead.
 
 ## Your own routing exceptions
 
@@ -141,7 +143,7 @@ final class GoneException extends RoutingException
 {
     public function __construct(string $path)
     {
-        parent::__construct("$path is gone", 410);
+        parent::__construct(self::printable($path) . ' is gone', 410);
     }
 }
 ```

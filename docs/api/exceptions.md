@@ -77,7 +77,7 @@ public function __construct(string $method, string $path, string $parameter)
 
 A route parameter decodes to a control character, such as NUL or a line break: status `400`, no headers. Message: `Route parameter "name" in GET /files/a%00b decodes to a control character`.
 
-Messages escape control characters in the method and path to keep each message on one log line.
+Messages escape control characters and backslashes in the method and path. Subclasses can use `self::printable($path)` when composing their own messages.
 
 ## Other exceptions
 
@@ -87,9 +87,9 @@ Configuration errors and invalid handlers or middleware are reported with SPL ex
 |-----------|-----------|------|
 | `RuntimeException` | `Application` constructor | No container passed and `solophp/container` not installed |
 | `InvalidArgumentException` | `Application` constructor | A provider has no public `register()` method |
-| `LogicException` | Built-in `RoutingMiddleware` factory | A provider or route definition resolves it before the router is built |
+| `LogicException` | Built-in `Router` or `RoutingMiddleware` factory | A provider or route definition resolves it before the router is built |
 | `RuntimeException` | `Application` constructor | The routes file is not found |
-| `InvalidArgumentException` | `Application` constructor | The cache would overwrite the routes file |
+| `Solo\Router\UnsafeRouteCacheException`, a `RuntimeException` | `Application` constructor, from Solo Router | The cache path points to a file that is not a route cache |
 | `UnexpectedValueException` | `Application` constructor | The routes file does not return a callable |
 | `InvalidArgumentException` | `Application` constructor, from Solo Router | Invalid routes, such as a duplicate name or path |
 | `LogicException` | `Application` constructor, from Solo Router | The route cache is written and a route holds a closure or another object |

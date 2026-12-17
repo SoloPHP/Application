@@ -26,18 +26,17 @@ public function __construct(
 ```
 
 1. Uses `$container`, or creates a `Solo\Container\Container`.
-2. Registers `Config`, `ContainerInterface`, `WritableContainerInterface`, `RouteDispatcher`, `RoutingMiddleware` and `RoutingErrorMiddleware` in the container.
+2. Registers `Config`, `ContainerInterface`, `WritableContainerInterface`, `RouteDispatcher`, `RoutingMiddleware`, `RoutingErrorMiddleware` and `RoutingErrorHandlerInterface` in the container. Reserves `Router` with a factory that reports premature lookups.
 3. Instantiates each class in `$config->providers` without arguments and calls its `register()` with the container.
-4. Builds the router: calls the callable returned by `$config->routesPath` with a new `Solo\Router\RouteCollector` and the container, then builds the collector. With `$config->routesCachePath` set, loads the router from that file instead, and builds and writes it only when the file is missing or was written by an incompatible version of Solo Router.
+4. Builds the router: calls the callable returned by `$config->routesPath` with a new `Solo\Router\RouteCollector` and the container, then builds the collector. With `$config->routesCachePath` set, [loads the cached router](/features/route-cache) when possible. An unreadable cache is bypassed and left in place.
 5. Registers the router as `Solo\Router\Router`.
 
 Throws:
 
 - `RuntimeException` if no container is passed and `solophp/container` is not installed;
 - `InvalidArgumentException` if a provider has no public `register()` method;
-- `LogicException` if the built-in `RoutingMiddleware` is resolved before the router is built;
-- `RuntimeException` if the routes file is not found, or the route cache file cannot be written;
-- `InvalidArgumentException` if the cache would overwrite the routes file;
+- `LogicException` if a built-in factory for `Router` or `RoutingMiddleware` runs before the router is built;
+- `RuntimeException` if the routes file is not found, the route cache file cannot be written, or the cache path points to an [unrecognized file](/features/route-cache#rules);
 - `UnexpectedValueException` if the routes file does not return a callable;
 - `InvalidArgumentException` from Solo Router for invalid routes, such as a duplicate name or path;
 - `LogicException` if the route cache is written and a route holds a closure or another object.
@@ -50,7 +49,7 @@ public function handle(ServerRequestInterface $request): ResponseInterface
 
 Runs the request through `$config->middleware` to the `RouteDispatcher` and returns the response. It does not use the emitter.
 
-A [`MiddlewarePipeline`](/api/middleware-pipeline) is created for every call. The `RoutingErrorMiddleware` from the container wraps it, so a [`RoutingException`](/api/exceptions) that no middleware caught becomes a response of its status and headers; see [the fallback](/features/routing-errors#the-fallback). Every other exception from a middleware or a handler propagates.
+A [`MiddlewarePipeline`](/api/middleware-pipeline) is created for every call. The [fallback](/features/routing-errors#the-fallback) wraps it. It is the container entry for `RoutingErrorHandlerInterface`, by default the `RoutingErrorMiddleware` entry, which turns an uncaught [`RoutingException`](/api/exceptions) into an empty response with the exception's status and headers. Other exceptions propagate through the default fallback.
 
 Requires `Psr\Http\Message\ResponseFactoryInterface` in the container.
 

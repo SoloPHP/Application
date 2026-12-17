@@ -30,10 +30,13 @@ public function set(string $id, callable $factory): void;
 
 ## Registration order
 
-`Application` registers its [own services](/guide/lifecycle#container-services) in the constructor, then runs the providers. So:
+`Application` registers its [core services](/guide/lifecycle#container-services), runs the providers, then builds the router. During provider and route registration, the initial `Router` factory throws `LogicException`. The final binding returns `$app->router` and takes precedence over any provider binding for that ID.
 
-- services you register before the constructor can be replaced by providers, and the IDs `Application` registers itself, such as `Config` or `RoutingErrorMiddleware`, are always replaced;
-- to override one of those, or a provider's service, call `set()` after the constructor, before the first request: `$app->container->set(...)`.
+With `solophp/container` 4, a service registered under a class or interface name must be an instance of that type. Both `RoutingMiddleware` and `RoutingErrorMiddleware` are final.
+
+- For [custom routing](/features/routing#custom-routing-middleware), list your own routing middleware in place of `RoutingMiddleware::class`.
+- For [custom error responses](/features/routing-errors#rendering-errors-yourself), list your error middleware before routing and omit `RoutingErrorMiddleware::class` from the list.
+- To replace the [outer fallback](/features/routing-errors#the-fallback), register an implementation of `Solo\Application\RoutingErrorHandlerInterface` under that interface in a provider, or after the constructor and before the first request.
 
 `$app->container` is the container the application uses, whether you passed it or it was created.
 

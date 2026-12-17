@@ -3,7 +3,7 @@
 This page builds a small JSON application: a front controller, three configuration files, a service provider and a controller. It assumes the packages from [installation](/guide/installation):
 
 ```bash
-composer require "solophp/application:^4.0.1" solophp/container solophp/http-emitter nyholm/psr7 nyholm/psr7-server
+composer require "solophp/application:^4.1" solophp/container solophp/http-emitter nyholm/psr7 nyholm/psr7-server
 ```
 
 ## Layout

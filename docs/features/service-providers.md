@@ -57,15 +57,15 @@ An application that only calls `handle()`, such as a worker or a test, needs the
 
 ## Replacing services
 
-With `solophp/container`, `set()` replaces an earlier factory for the same ID, so a later provider can override an earlier one. In version 4, a factory registered under a class or interface name must return an instance of that type. To customize routing errors, [catch them in your own middleware](/features/routing-errors#rendering-errors-yourself).
+With `solophp/container`, `set()` replaces an earlier factory for the same ID, so a later provider can override an earlier one. In version 4, a factory registered under a class or interface name must return an instance of that type. To customize routing errors, [catch them in your own middleware](/features/routing-errors#rendering-errors-yourself) or [register a fallback](/features/routing-errors#the-fallback) under `Solo\Application\RoutingErrorHandlerInterface`.
 
-`Solo\Router\Router` is the exception: `Application` registers it after the providers, so it always holds `$app->router`.
+`Application` replaces any provider binding for `Solo\Router\Router` with the built router after loading the routes.
 
 ## Services that need the router
 
-`Application` registers `Solo\Router\Router` after the providers and routes have run, so resolve the router and `RoutingMiddleware` in a factory that runs later. Resolving the built-in `RoutingMiddleware` during provider or route registration throws `LogicException`.
+During provider and route registration the built-in `Router` and `RoutingMiddleware` factories throw `LogicException`. This also applies when the container tries to autowire a service such as `UrlGenerator` that needs the router. Defer the lookup until after bootstrap by registering a factory.
 
-For example, [Solo Router 4.1 and later](https://solophp.github.io/Router/features/url-generation) provides a URL generator that takes the built router.
+For example, [Solo Router](https://solophp.github.io/Router/features/url-generation) provides a URL generator that takes the built router.
 
 ```php
 <?php

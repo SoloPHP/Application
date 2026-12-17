@@ -19,12 +19,16 @@ use RuntimeException;
 use Solo\Application\Application;
 use Solo\Application\Config;
 use Solo\Application\RequestAttribute;
+use Solo\Application\RoutingErrorHandlerInterface;
+use Solo\Application\RoutingErrorMiddleware;
 use Solo\Application\Tests\Fixtures\HttpServiceProvider;
 use Solo\Application\Tests\Fixtures\SpyEmitter;
 use Solo\Container\Container;
 use Solo\Contracts\Container\WritableContainerInterface;
 use Solo\Contracts\Http\EmitterInterface;
 use Solo\Router\Results\Matched;
+use Solo\Router\Router;
+use Solo\Router\UnsafeRouteCacheException;
 use UnexpectedValueException;
 
 final class ApplicationTest extends TestCase
@@ -50,6 +54,10 @@ final class ApplicationTest extends TestCase
         $this->assertSame($container, $app->container);
         $this->assertSame($config, $container->get(Config::class));
         $this->assertSame($container, $container->get(ContainerInterface::class));
+        $this->assertSame(
+            $container->get(RoutingErrorMiddleware::class),
+            $container->get(RoutingErrorHandlerInterface::class),
+        );
     }
 
     public function testConstructorUsesDefaultContainer(): void
@@ -122,6 +130,44 @@ final class ApplicationTest extends TestCase
         $this->expectExceptionMessage('RoutingMiddleware cannot be resolved before the router is built');
 
         new Application($this->createConfig(routes: $routes), $this->createContainer());
+    }
+
+    public function testResolvingTheRouterInAProviderExplainsBootOrder(): void
+    {
+        $provider = new class {
+            public function register(WritableContainerInterface $container): void
+            {
+                $container->get(Router::class);
+            }
+        };
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Router cannot be resolved before the router is built');
+
+        new Application($this->createConfig(providers: [$provider::class]));
+    }
+
+    public function testAutowiringTheUrlGeneratorWhileRegisteringRoutesExplainsBootOrder(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Router cannot be resolved before the router is built');
+
+        $routes = '<?php return fn($r, $c) => $c->get(Solo\Router\UrlGenerator::class);';
+        new Application($this->createConfig(routes: $routes));
+    }
+
+    public function testTheBuiltRouterTakesPrecedenceOverProviderBindings(): void
+    {
+        $provider = new class {
+            public function register(WritableContainerInterface $container): void
+            {
+                $container->set(Router::class, static fn() => throw new LogicException('Wrong router'));
+            }
+        };
+
+        $app = new Application($this->createConfig(providers: [$provider::class]));
+
+        $this->assertSame($app->router, $app->container->get(Router::class));
     }
 
     public function testConstructorRejectsRoutesFileThatDoesNotReturnCallable(): void
@@ -230,20 +276,91 @@ final class ApplicationTest extends TestCase
         $file = $this->createRoutesFile($routes);
         $cache = sprintf($pattern, dirname($file), basename($file));
 
-        try {
-            new Application(new Config('/app', $file, [], [], $cache), $this->createContainer());
-            $this->fail('The routes file was accepted as its own cache');
-        } catch (InvalidArgumentException $e) {
-            $this->assertStringContainsString('routesCachePath', $e->getMessage());
-        }
-
+        $this->assertCacheRejected(new Config('/app', $file, [], [], $cache), $cache);
         $this->assertSame($routes, file_get_contents($file));
     }
 
-    public function testRebuildsAnIncompatibleCacheInADifferentFile(): void
+    public function testRouteCacheCannotOverwriteAnIncludedRoutesFile(): void
+    {
+        $routes = '<?php return fn($r) => $r->get("/users", "users");';
+        $section = $this->createRoutesFile($routes);
+        $config = $this->createConfig(
+            routes: '<?php return fn($r) => (require ' . var_export($section, true) . ')($r);',
+            routesCachePath: $section,
+        );
+
+        $this->assertCacheRejected($config, $section);
+        $this->assertSame($routes, file_get_contents($section));
+    }
+
+    public function testUnrelatedPhpFileIsRejectedBeforeItCanRun(): void
+    {
+        $file = $this->createRoutesFile('<?php throw new LogicException("Unexpected include");');
+
+        $this->assertCacheRejected($this->createConfig(routesCachePath: $file), $file);
+    }
+
+    public function testCacheCannotOverwriteAFileWrittenByTheRoutesCallback(): void
     {
         $cache = $this->createCachePath();
-        file_put_contents($cache, '<?php return ["format" => -1];');
+        $routes = '<?php return fn() => file_put_contents(' . var_export($cache, true) . ', "keep me");';
+        $config = $this->createConfig(routes: $routes, routesCachePath: $cache);
+
+        $this->assertCacheRejected($config, $cache);
+        $this->assertSame('keep me', file_get_contents($cache));
+    }
+
+    private function assertCacheRejected(Config $config, string $path): void
+    {
+        try {
+            new Application($config, $this->createContainer());
+            $this->fail('An unrelated file was accepted as the route cache');
+        } catch (RuntimeException $e) {
+            $this->assertInstanceOf(UnsafeRouteCacheException::class, $e);
+            $this->assertStringContainsString($path, $e->getMessage());
+        }
+    }
+
+    public function testUnreadableCacheIsBypassedWithoutReplacingIt(): void
+    {
+        $source = '<?php return ["format" => -1, "routes" => []];';
+        $cache = $this->createCachePath();
+        file_put_contents($cache, $source);
+        chmod($cache, 0200);
+        if (is_readable($cache)) {
+            $this->markTestSkipped('Requires a user without permission to read a write-only file');
+        }
+
+        $app = new Application($this->createConfig(
+            routes: '<?php return fn($r) => $r->get("/users", "users");',
+            routesCachePath: $cache,
+        ));
+
+        $this->assertInstanceOf(Matched::class, $app->router->resolve('GET', '/users'));
+        chmod($cache, 0600);
+        $this->assertSame($source, file_get_contents($cache));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function oldCaches(): array
+    {
+        return [
+            'empty file' => [''],
+            'only the opening tag' => ["<?php\n"],
+            'truncated header' => ["<?php return ['format' => 2,\n"],
+            'var_export from Router 4.0 and 4.1' => [
+                '<?php return ' . var_export(['format' => -1, 'routes' => []], true) . ';',
+            ],
+            'compact export from Router 4.2' => ["<?php return ['format'=>-1,'routes'=>[]];"],
+            'short array with whitespace' => ['<?php return ["format" => -1, "routes" => []];'],
+        ];
+    }
+
+    #[DataProvider('oldCaches')]
+    public function testRebuildsAnIncompatibleCacheInADifferentFile(string $contents): void
+    {
+        $cache = $this->createCachePath();
+        file_put_contents($cache, $contents);
         $config = $this->createConfig(
             routes: '<?php return fn($r) => $r->get("/users", "users");',
             routesCachePath: $cache,

@@ -22,7 +22,7 @@ PSR-15 application kernel that wires your container, middleware and routes into 
 ## Installation
 
 ```bash
-composer require "solophp/application:^4.0.1"
+composer require "solophp/application:^4.1"
 ```
 
 Requires PHP 8.3 or later, a PSR-7/PSR-17 implementation, a container and, for `run()`, an HTTP emitter. The quick start uses these:
