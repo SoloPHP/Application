@@ -18,9 +18,7 @@ Install Solo Application 4:
 composer require "solophp/application:^4.1"
 ```
 
-[solophp/router](https://solophp.github.io/Router/) 4.3 or later comes with it: `Application` builds the router itself. These pages document version 4.1.0; when upgrading an existing application, follow the [upgrade guide](/guide/upgrading).
-
-4.0.0, published on 17 October 2026, is an earlier state of this release: it takes a `solophp/router` 3.5 router from the container through `RouterInterface` and supports PHP 8.2. The `^4.1` constraint keeps Composer from picking it, for example on PHP 8.2 or next to `solophp/router` 3.
+These pages document version 4.1.0. Composer installs [Solo Router](https://solophp.github.io/Router/) `^4.3` with the application. If you already use Application, see the [upgrade guide](/guide/upgrading) for the steps specific to your version.
 
 Then add the packages the application runs on. The [quick start](/guide/quick-start) uses these:
 

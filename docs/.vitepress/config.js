@@ -20,7 +20,7 @@ export default defineConfig({
       { text: 'Guide', link: '/guide/installation' },
       { text: 'Features', link: '/features/routing' },
       { text: 'API', link: '/api/application' },
-      { text: 'v4.0.1', link: '/guide/upgrading' },
+      { text: 'v4.1.0', link: '/guide/upgrading#from-4-0-1' },
       {
         text: 'Links',
         items: [
@@ -40,7 +40,7 @@ export default defineConfig({
           { text: 'Quick Start', link: '/guide/quick-start' },
           { text: 'Lifecycle', link: '/guide/lifecycle' },
           { text: 'Configuration', link: '/guide/configuration' },
-          { text: 'Upgrading from 3.x', link: '/guide/upgrading' }
+          { text: 'Upgrading to 4.1', link: '/guide/upgrading' }
         ]
       },
       {

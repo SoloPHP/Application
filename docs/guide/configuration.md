@@ -142,7 +142,7 @@ Your providers must register these services:
 | `Psr\Http\Message\ServerRequestInterface` | The incoming request, used when `run()` is called without an argument |
 | `Solo\Contracts\Http\EmitterInterface` | Sends the response to the client, used by `run()` |
 
-`ContainerInterface`, `WritableContainerInterface`, `Config`, `Solo\Router\Router`, `RouteDispatcher`, `RoutingMiddleware` and `RoutingErrorMiddleware` are registered by `Application` itself; see [container services](/guide/lifecycle#container-services). Any middleware or controller class names referenced from configuration must also resolve.
+`Application` registers `ContainerInterface`, `WritableContainerInterface`, `Config`, `Solo\Router\Router`, `RouteDispatcher`, `RoutingMiddleware`, `RoutingErrorMiddleware` and `RoutingErrorHandlerInterface`. The last entry selects the [fallback for uncaught routing errors](/features/routing-errors#the-fallback). See [container services](/guide/lifecycle#container-services) for the full list. The container must also resolve any middleware or controller classes referenced in your configuration.
 
 ## Sharing the configuration
 

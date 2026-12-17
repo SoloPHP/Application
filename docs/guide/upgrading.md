@@ -1,10 +1,32 @@
-# Upgrading from 3.x
+# Upgrading to 4.1
 
-Version 4.1 requires PHP 8.3 or later, builds the router with [Solo Router](https://solophp.github.io/Router/) 4.3 or later instead of taking it from the container, and throws routing errors instead of answering them with empty responses. Projects on PHP 8.2 can stay on 3.x. Coming from 4.0.0, an earlier state of this release, see [from 4.0.0](#from-4-0-0).
+Solo Application 4.1 requires PHP `^8.3` and [Solo Router](https://solophp.github.io/Router/) `^4.3`. Choose the instructions for your current version. Projects on PHP 8.2 can stay on 3.x.
+
+## From 4.0.1
+
+Keep your existing `Config`, `routes.php` and middleware list. Update the application and allow Composer to update the router in your lock file.
+
+```bash
+composer require "solophp/application:^4.1" --with-all-dependencies
+```
+
+If your project pins `solophp/router` to a version below 4.3, [update both requirements](#dependencies). Check these points before deploying.
+
+- **Routing errors.** To customize the fallback around the pipeline, bind an implementation of [`RoutingErrorHandlerInterface`](/features/routing-errors#the-fallback) under that interface. This works with Solo Container 4, which checks service types. An explicit `RoutingErrorMiddleware` inside the pipeline still catches routing exceptions first.
+- **Providers.** Resolve `Router`, `RoutingMiddleware` and services that depend on them [after bootstrap](/features/service-providers#services-that-need-the-router). A lookup that reaches either built-in factory during provider or route registration throws `LogicException`.
+- **Route cache.** Router 4.3 reads 4.2 exports directly and rebuilds earlier 4.x exports. Use a [dedicated cache path](/features/route-cache#rules). An unreadable cache is bypassed. A failed header check raises `Solo\Router\UnsafeRouteCacheException` and leaves the file in place.
+
+## From 4.0.0
+
+Version 4.0.0 already throws routing exceptions, but it takes a Router 3.5 instance from the container through `RouterInterface`. Move to PHP 8.3 or later, update [both dependencies](#dependencies) and follow the [router migration](#router). The first argument of `RoutingMiddleware` changes from `RouterInterface` to `Solo\Router\Router`.
+
+## From 3.x {#from-3-x}
+
+Application 4.1 builds its own router and reports routing failures through exceptions. Follow the dependency and router changes below, then choose how to [handle routing exceptions](#routing-exceptions).
 
 ## Dependencies
 
-`solophp/router` `^4.3` is now a dependency of `solophp/application`. Raise your own `solophp/router` requirement together with the application, or drop it if you do not use the router directly:
+Update both packages together if you use the router directly. Otherwise you can remove your direct router requirement and let Application install it.
 
 ```bash
 composer require "solophp/application:^4.1" "solophp/router:^4.3"
@@ -118,16 +140,6 @@ try {
 ```
 
 A `404` that a controller returns itself is a response, not an exception, and passes through unchanged.
-
-## From 4.0.0
-
-4.0.0, published on 17 October 2026, is an earlier state of this release. It already throws routing errors, so the [routing exceptions](#routing-exceptions) part of this guide is done, but it takes a `solophp/router` 3.5 router from the container and supports PHP 8.2. Follow the [router](#router) part:
-
-- move to PHP 8.3 and require `"solophp/application:^4.1"` together with `"solophp/router:^4.3"`;
-- remove the `RouterInterface` and `RouteCollector` bindings from your providers;
-- type-hint `routes.php` with `RouteCollector` and make the services that use the router take `Solo\Router\Router`.
-
-`RoutingMiddleware` keeps its two arguments, but the first one is now a `Solo\Router\Router` instead of a `RouterInterface`.
 
 ## Checklist
 

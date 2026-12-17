@@ -60,9 +60,9 @@ features:
 
 ## Version 4.1.0
 
-Solo Application 4.1.0 requires PHP 8.3 or later. It creates the `RouteCollector`, calls your `routes.php` and builds the router with [Solo Router](https://solophp.github.io/Router/) 4.3 or later, keeps it in a [route cache](/features/route-cache) if you ask it to, and throws [routing errors](/features/routing-errors) instead of answering them with empty responses. Upgrading from 3.x? Read the [upgrade guide](/guide/upgrading).
+Solo Application 4.1.0 builds the router from your `routes.php` with [Solo Router](https://solophp.github.io/Router/) 4.3. It can reuse a [cached router](/features/route-cache) across requests. You can now register a [custom handler for uncaught routing errors](/features/routing-errors#the-fallback) with Solo Container 4.
 
-4.0.0, published on 17 October 2026, is an earlier state of this release that still takes the router from the container: install 4.1.0 or later.
+See the upgrade instructions for [4.0.1](/guide/upgrading#from-4-0-1), [4.0.0](/guide/upgrading#from-4-0-0) or [3.x](/guide/upgrading#from-3-x).
 
 ## Quick Example
 

@@ -7,7 +7,8 @@ new Application($config, $container = null)
       │
       ├── 1. Create / accept container
       ├── 2. Register core services (Config, container, RouteDispatcher,
-      │                              RoutingMiddleware, RoutingErrorMiddleware)
+      │                              RoutingMiddleware, RoutingErrorMiddleware,
+      │                              RoutingErrorHandlerInterface and a temporary Router factory)
       ├── 3. Run providers          ← your services
       └── 4. Build the router       ← routes.php, or load it from routesCachePath,
                                       and register it as Solo\Router\Router
@@ -47,15 +48,16 @@ The constructor runs four steps in order:
 
 Providers run before the routes, so `routes.php` can take services from the container. Resolve the router in a [factory that runs after bootstrap](/features/service-providers#services-that-need-the-router).
 
-Every configuration error surfaces here, in the constructor, before any request is handled:
+The constructor checks providers and loads the routes. A cache hit skips the routes file. Middleware and handlers are resolved later, during request handling.
 
 | Problem | Exception |
 |---------|-----------|
 | No container passed and `solophp/container` not installed | `RuntimeException` |
 | A provider without a public `register()` method | `InvalidArgumentException` |
 | Resolving `Router` or the built-in `RoutingMiddleware` before the router is built | `LogicException` |
-| `routesPath` does not exist | `RuntimeException` |
-| The cache path points to an unrecognized file | `RuntimeException` |
+| The routes file is needed but `routesPath` does not exist | `RuntimeException` |
+| The cache header check fails | `Solo\Router\UnsafeRouteCacheException` |
+| The route cache cannot be written | `RuntimeException` |
 | `routes.php` does not return a callable | `UnexpectedValueException` |
 | Invalid routes, such as a duplicate name or path | `InvalidArgumentException` from `build()` |
 | A closure or an object in a route when the route cache is written | `LogicException` |

@@ -1,6 +1,6 @@
 {
   "name": "solo-application-docs",
-  "version": "4.0.1",
+  "version": "4.1.0",
   "type": "module",
   "description": "Documentation for Solo Application 4",
   "scripts": {

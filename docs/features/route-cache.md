@@ -17,16 +17,16 @@ $app = new Application(new Config(
 ));
 ```
 
-The first boot runs `routes.php`, builds the router and writes the file, creating its directory if needed. Later boots load the router from the file — from OPcache when it is enabled — without running `routes.php` or even looking for it. Solo Router measures loading a cached router at about 2 µs, against 1.3–3.1 ms to build 1,000 routes; see its [performance page](https://solophp.github.io/Router/guide/performance#building).
+The first boot runs `routes.php`, builds the router and writes the file, creating its directory if needed. On a cache hit, the application skips `routes.php` entirely. In the [Solo Router benchmarks](https://solophp.github.io/Router/guide/performance#building), loading a warm cache and resolving one request took about 2 µs. Building 1,000 routes and resolving the same request took 1.3–3.1 ms.
 
 ## Rules
 
-- Use a dedicated cache file outside your source tree. A missing or empty file and recognized Solo Router exports can be written on a cache miss. The header is checked before the file is replaced, and before it is included while OPcache does not hold it yet. An unrecognized file raises `Solo\Router\UnsafeRouteCacheException`, a `RuntimeException`, and stays in place.
+- Use a dedicated path outside the web root and source tree, in a directory only the application can write. PHP executes this file. On the first load in a request, a script already compiled by OPcache can run without a header check.
+- Solo Router checks the header before replacing or deleting a file and before including a file that OPcache does not hold yet. An unrecognized header raises `Solo\Router\UnsafeRouteCacheException`, a `RuntimeException`, and leaves the file in place. A missing or empty file can be populated on a cache miss.
 - If the worker cannot read the file, each boot builds the router in memory and leaves the file alone. Warm the cache as the PHP worker user or grant that user read access.
 - The file is not compared with `routes.php`: delete it whenever the routes change, for example in your deploy script, and leave `routesCachePath` unset during development.
-- Handlers, middleware and attributes have to be plain values: strings, numbers, booleans, `null`, arrays and enums, such as `[UserController::class, 'show']` or `AuthMiddleware::class`. A closure or an object makes the constructor throw `LogicException` naming the route, and no file is written.
-- Keep the file outside the web root, in a directory only the application can write: it is executed as PHP.
-- Use an absolute path: a relative one is resolved against the working directory, which differs between PHP-FPM and the CLI, so each would keep a file of its own.
+- Use strings, numbers, booleans, `null`, arrays and enums for handlers, middleware and attributes. When writing the cache, a closure or an object other than an enum causes a `LogicException` naming the route.
+- Use an absolute path. The CLI and PHP-FPM can have different working directories.
 - Keep `routes.php` to route definitions. A cache hit skips this file entirely.
 
 ```php
@@ -47,15 +47,17 @@ If the file cannot be written, the constructor throws `RuntimeException`.
 
 ## Clearing the cache
 
-Delete the file when you deploy new routes:
+Delete the cache file when you deploy new routes. For the example path above, run this from the application root.
 
 ```bash
 rm -f var/cache/routes.php
 ```
 
-The next request builds the router and writes the file again. Deleting is enough even when OPcache runs with `opcache.validate_timestamps=0`: the request that writes the new file also invalidates it in OPcache.
+The next request builds the router and writes the file again. If the worker can call `opcache_invalidate()`, Solo Router also invalidates the compiled file in that worker's OPcache.
 
-From PHP, `Solo\Router\RouteCache` deletes the file and invalidates it in the OPcache of the current process. It refuses to delete a file that is not a route cache:
+**When `opcache.validate_timestamps=0` and the worker cannot invalidate the file** (for example, because of `opcache.restrict_api`), reload PHP-FPM during deployment. Otherwise the first request can build the new routes and the next request can serve the old ones from OPcache.
+
+From PHP, `RouteCache::clear()` checks the file before deleting it and requests invalidation when the OPcache API is available. It refuses to delete an unreadable or unrecognized file.
 
 ```php
 <?php
@@ -67,7 +69,7 @@ use Solo\Router\RouteCache;
 
 ## Writing the cache on deploy
 
-The first request after a deploy pays for building the router. To write the file ahead of time, construct the application once from a deploy script, with the same configuration as the front controller:
+To build the router before the first request, run a deploy script with the [same configuration as the front controller](/guide/configuration#sharing-the-configuration). The script exits without changing the cache when caching is disabled.
 
 ```php
 <?php
@@ -78,10 +80,20 @@ use Solo\Router\RouteCache;
 
 require __DIR__ . '/../vendor/autoload.php';
 
-$config = require __DIR__ . '/../app/config.php'; // returns the Config the front controller uses
+$config = require __DIR__ . '/../app/config.php';
+
+if ($config->routesCachePath === null) {
+    exit(0);
+}
 
 (new RouteCache($config->routesCachePath))->clear();
 new Application($config); // runs routes.php and writes the cache file
+```
+
+The example configuration enables caching in production. Run the script from the application root.
+
+```bash
+APP_ENV=production php bin/warm-route-cache.php
 ```
 
 - The CLI cannot invalidate PHP-FPM's OPcache. With `opcache.validate_timestamps=0`, reload PHP-FPM after writing the file, as you do after a code change, or PHP-FPM keeps serving the old routes.

@@ -205,7 +205,7 @@ php -S localhost:8000 -t public
 | `DELETE /users/1` | `405` with an empty body and an `Allow` header listing `GET` and `HEAD` |
 | `HEAD /users/1` | `200` from the `GET` route, without a body |
 
-The last three come from routing: `RoutingMiddleware` throws a [routing exception](/features/routing-errors) and `RoutingErrorMiddleware` turns it into an empty response.
+For `GET /users/abc` and `DELETE /users/1`, `RoutingMiddleware` throws a [routing exception](/features/routing-errors) and `RoutingErrorMiddleware` turns it into an empty response. The `HEAD` request uses the `GET` handler, and the server sends only the headers.
 
 ## Next steps
 

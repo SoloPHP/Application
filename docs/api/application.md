@@ -36,7 +36,8 @@ Throws:
 - `RuntimeException` if no container is passed and `solophp/container` is not installed;
 - `InvalidArgumentException` if a provider has no public `register()` method;
 - `LogicException` if a built-in factory for `Router` or `RoutingMiddleware` runs before the router is built;
-- `RuntimeException` if the routes file is not found, the route cache file cannot be written, or the cache path points to an [unrecognized file](/features/route-cache#rules);
+- `RuntimeException` if the routes file is needed but missing, or the route cache cannot be written;
+- `Solo\Router\UnsafeRouteCacheException`, a `RuntimeException`, if the [cache header check](/features/route-cache#rules) fails;
 - `UnexpectedValueException` if the routes file does not return a callable;
 - `InvalidArgumentException` from Solo Router for invalid routes, such as a duplicate name or path;
 - `LogicException` if the route cache is written and a route holds a closure or another object.

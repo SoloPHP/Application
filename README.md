@@ -7,7 +7,7 @@
 
 PSR-15 application kernel that wires your container, middleware and routes into one request handler, with routing by [Solo Router 4](https://solophp.github.io/Router/).
 
-> Full documentation: **[solophp.github.io/Application](https://solophp.github.io/Application/)**. Upgrading from 3.x? Read the [upgrade guide](https://solophp.github.io/Application/guide/upgrading).
+> [Documentation](https://solophp.github.io/Application/) · [Upgrading to 4.1](https://solophp.github.io/Application/guide/upgrading) · [Changelog](CHANGELOG.md)
 
 ## Features
 
@@ -97,7 +97,7 @@ final class UserController
 - [Quick start](https://solophp.github.io/Application/guide/quick-start)
 - [Lifecycle](https://solophp.github.io/Application/guide/lifecycle)
 - [Configuration](https://solophp.github.io/Application/guide/configuration)
-- [Upgrading from 3.x](https://solophp.github.io/Application/guide/upgrading)
+- [Upgrading to 4.1](https://solophp.github.io/Application/guide/upgrading)
 - [Routing](https://solophp.github.io/Application/features/routing)
 - [Route cache](https://solophp.github.io/Application/features/route-cache)
 - [Routing errors](https://solophp.github.io/Application/features/routing-errors)
