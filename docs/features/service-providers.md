@@ -57,57 +57,25 @@ An application that only calls `handle()`, such as a worker or a test, needs the
 
 ## Replacing services
 
-With `solophp/container`, `set()` replaces an earlier factory for the same ID, so a later provider can override an earlier one. A provider can also replace the services `Application` registered before the providers ran, for example `RoutingErrorMiddleware`, to [change the fallback for routing errors](/features/routing-errors#the-fallback).
+With `solophp/container`, `set()` replaces an earlier factory for the same ID, so a later provider can override an earlier one. In version 4, a factory registered under a class or interface name must return an instance of that type. To customize routing errors, [catch them in your own middleware](/features/routing-errors#rendering-errors-yourself).
 
 `Solo\Router\Router` is the exception: `Application` registers it after the providers, so it always holds `$app->router`.
 
 ## Services that need the router
 
-`Application` registers the router as `Solo\Router\Router` once the providers have run, for services that need it, such as a URL generator using `getRouteByName()`. Take it in a factory, which runs later, and never resolve it inside `register()`:
+`Application` registers `Solo\Router\Router` after the providers and routes have run. Resolve the router and `RoutingMiddleware` in a factory that runs after bootstrap. Resolving the built-in `RoutingMiddleware` during provider or route registration throws `LogicException`.
 
-```php
-<?php
-
-namespace App\Routing;
-
-use InvalidArgumentException;
-use Solo\Router\Router;
-
-final class UrlGenerator
-{
-    public function __construct(private readonly Router $router)
-    {
-    }
-
-    /**
-     * Fills plain {name} parameters; routes with patterns or optional segments need more.
-     *
-     * @param array<string, string|int> $params
-     */
-    public function path(string $name, array $params = []): string
-    {
-        $route = $this->router->getRouteByName($name)
-            ?? throw new InvalidArgumentException("No route named '$name'");
-
-        $replacements = [];
-        foreach ($params as $key => $value) {
-            $replacements['{' . $key . '}'] = rawurlencode((string) $value);
-        }
-
-        return strtr($route->path, $replacements);
-    }
-}
-```
+For example, [Solo Router 4.1 and later](https://solophp.github.io/Router/features/url-generation) provides a URL generator that takes the built router.
 
 ```php
 <?php
 
 namespace App\Providers;
 
-use App\Routing\UrlGenerator;
 use Psr\Container\ContainerInterface;
 use Solo\Contracts\Container\WritableContainerInterface;
 use Solo\Router\Router;
+use Solo\Router\UrlGenerator;
 
 final class RoutingServiceProvider
 {
@@ -119,7 +87,7 @@ final class RoutingServiceProvider
 }
 ```
 
-For a route `/users/{id}` named `users.show`, `$urls->path('users.show', ['id' => 42])` returns `/users/42`. `solophp/container` would also autowire `UrlGenerator` without the factory. Solo Router has no URL generator of its own; see its note on [URL generation](https://solophp.github.io/Router/features/named-routes#url-generation) for what a complete one has to handle.
+For a route `/users/{id}` named `users.show`, `$urls->generate('users.show', ['id' => 42])` returns `/users/42`. With `solophp/container`, you can also let the container autowire `UrlGenerator` and omit this provider.
 
 ## Reading configuration
 

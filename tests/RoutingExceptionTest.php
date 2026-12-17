@@ -81,4 +81,18 @@ final class RoutingExceptionTest extends TestCase
         $this->assertSame($previous, $exception->getPrevious());
         $this->assertSame(404, $exception->getStatusCode());
     }
+
+    public function testControlCharactersInThePathCannotBreakALogLine(): void
+    {
+        $path = "/files/a\r\nb";
+        $exceptions = [
+            new RouteNotFoundException('GET', $path),
+            new MethodNotAllowedException('POST', $path, ['GET']),
+            new InvalidRouteParameterException('GET', $path, 'name'),
+        ];
+
+        foreach ($exceptions as $exception) {
+            $this->assertStringContainsString('/files/a\r\nb', $exception->getMessage());
+        }
+    }
 }

@@ -69,7 +69,7 @@ final class RouteDispatcherTest extends TestCase
     {
         // reset() is a PHP function, but a service registered as "reset" must win
         $container = $this->createMock(ContainerInterface::class);
-        $container->method('has')->with('reset')->willReturn(true);
+        $container->expects($this->once())->method('has')->with('reset')->willReturn(true);
         $container->expects($this->once())->method('get')->with('reset')->willReturn($this->action('reset action'));
 
         $this->assertSame('reset action', (string) $this->dispatch('reset', [], $container)->getBody());

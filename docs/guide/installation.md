@@ -35,7 +35,7 @@ composer require solophp/container solophp/http-emitter nyholm/psr7 nyholm/psr7-
 | `nyholm/psr7` | PSR-7 messages and PSR-17 factories |
 | `nyholm/psr7-server` | Creates the server request from PHP globals |
 
-`solophp/container` 3 requires PHP 8.4. On PHP 8.3 Composer installs version 2, which `Application` uses the same way.
+`solophp/container` 3 and 4 require PHP 8.4 or later. On PHP 8.3 Composer installs version 2. Version 4 checks the types of services registered under class and interface names. See [replacing services](/features/service-providers#replacing-services).
 
 Without `solophp/container`, pass your own container to the constructor; otherwise it throws `RuntimeException`. See [Custom Container](/features/container).
 

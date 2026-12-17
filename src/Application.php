@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Solo\Application;
 
 use InvalidArgumentException;
+use LogicException;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -13,10 +14,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
 use Solo\Contracts\Container\WritableContainerInterface;
 use Solo\Contracts\Http\EmitterInterface;
-use Solo\Router\RouteCache;
-use Solo\Router\RouteCollector;
 use Solo\Router\Router;
-use UnexpectedValueException;
 
 final readonly class Application implements RequestHandlerInterface
 {
@@ -29,12 +27,36 @@ final readonly class Application implements RequestHandlerInterface
         public Config $config,
         ?WritableContainerInterface $container = null
     ) {
-        $this->container = $container ?? $this->createDefaultContainer();
-        $this->registerCoreServices();
+        $container ??= $this->createDefaultContainer();
+        $this->container = $container;
+
+        // A delegating container may give factories its inner container. Always resolve through the outer one.
+        $container->set(Config::class, static fn() => $config);
+        $container->set(ContainerInterface::class, static fn() => $container);
+        $container->set(WritableContainerInterface::class, static fn() => $container);
+        $container->set(RouteDispatcher::class, static fn() => new RouteDispatcher(
+            $container,
+            $container->get(ResponseFactoryInterface::class),
+        ));
+
+        // Providers can override this factory, but the router only exists after they run.
+        /** @var Router|null $router */
+        $router = null;
+        $container->set(RoutingMiddleware::class, static function () use (&$router, $container): RoutingMiddleware {
+            if ($router === null) {
+                throw new LogicException('RoutingMiddleware cannot be resolved before the router is built');
+            }
+
+            return new RoutingMiddleware($router, $container);
+        });
+        $container->set(RoutingErrorMiddleware::class, static fn() => new RoutingErrorMiddleware(
+            $container->get(ResponseFactoryInterface::class),
+        ));
+
         $this->registerProviders();
-        $this->router = $this->loadRouter();
-        // Registered once it exists, for services that need it, such as a URL generator
-        $this->container->set(Router::class, fn() => $this->router);
+        $router = (new RouteLoader($config, $container))->load();
+        $this->router = $router;
+        $container->set(Router::class, static fn() => $router);
     }
 
     private function createDefaultContainer(): WritableContainerInterface
@@ -46,35 +68,6 @@ final readonly class Application implements RequestHandlerInterface
         }
 
         return new \Solo\Container\Container();
-    }
-
-    private function registerCoreServices(): void
-    {
-        $this->container->set(Config::class, fn() => $this->config);
-        $this->container->set(ContainerInterface::class, fn() => $this->container);
-        $this->container->set(WritableContainerInterface::class, fn() => $this->container);
-
-        $this->container->set(RouteDispatcher::class, $this->createRouteDispatcher(...));
-        $this->container->set(RoutingMiddleware::class, $this->createRoutingMiddleware(...));
-        $this->container->set(RoutingErrorMiddleware::class, $this->createRoutingErrorMiddleware(...));
-    }
-
-    // The factories use $this->container rather than their argument: a container that delegates may
-    // pass its inner one, and handlers and route middleware must resolve where global middleware do
-
-    private function createRouteDispatcher(): RouteDispatcher
-    {
-        return new RouteDispatcher($this->container, $this->container->get(ResponseFactoryInterface::class));
-    }
-
-    private function createRoutingMiddleware(): RoutingMiddleware
-    {
-        return new RoutingMiddleware($this->router, $this->container);
-    }
-
-    private function createRoutingErrorMiddleware(): RoutingErrorMiddleware
-    {
-        return new RoutingErrorMiddleware($this->container->get(ResponseFactoryInterface::class));
     }
 
     private function registerProviders(): void
@@ -90,45 +83,6 @@ final readonly class Application implements RequestHandlerInterface
 
             $register($this->container);
         }
-    }
-
-    private function loadRouter(): Router
-    {
-        $cachePath = $this->config->routesCachePath;
-        if ($cachePath !== null) {
-            // The routes file runs only when the cache file has to be written
-            return (new RouteCache($cachePath))->load($this->registerRoutes(...));
-        }
-
-        $routes = new RouteCollector();
-        $this->registerRoutes($routes);
-
-        return $routes->build();
-    }
-
-    private function registerRoutes(RouteCollector $routes): void
-    {
-        $path = $this->config->routesPath;
-        // Found the way require finds it: a relative path is looked up in the include path
-        $file = stream_resolve_include_path($path);
-
-        if ($file === false || !is_file($file)) {
-            throw new RuntimeException("Routes file not found: $path");
-        }
-
-        // A static closure keeps $this, and with it the application's internals, out of the routes file
-        $register = (static fn(): mixed => require $file)();
-
-        if (!is_callable($register)) {
-            throw new UnexpectedValueException(sprintf(
-                'Routes file %s must return a callable, %s returned',
-                $path,
-                get_debug_type($register)
-            ));
-        }
-
-        // The container stands in for $this: routes can reach services and Config through it
-        $register($routes, $this->container);
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface

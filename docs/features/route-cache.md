@@ -21,6 +21,7 @@ The first boot runs `routes.php`, builds the router and writes the file, creatin
 
 ## Rules
 
+- Use a dedicated cache file. If the cache points to the routes file, `Application` throws `InvalidArgumentException` before writing the cache.
 - The file is not compared with `routes.php`: delete it whenever the routes change, for example in your deploy script, and leave `routesCachePath` unset during development.
 - Handlers, middleware and attributes have to be plain values: strings, numbers, booleans, `null`, arrays and enums, such as `[UserController::class, 'show']` or `AuthMiddleware::class`. A closure or an object makes the constructor throw `LogicException` naming the route, and no file is written.
 - Keep the file outside the web root, in a directory only the application can write: it is executed as PHP.

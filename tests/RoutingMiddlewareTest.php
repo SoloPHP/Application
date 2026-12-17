@@ -96,6 +96,18 @@ final class RoutingMiddlewareTest extends TestCase
         $this->assertInstanceOf(RouteNotFoundException::class, $this->rejection('GET', '/users/1%0A'));
     }
 
+    public function testDecodesEachParameterOnceAndPreservesLiteralPlusSigns(): void
+    {
+        $this->router->get('/files/{folder}/{name}', 'App\\Action');
+
+        $this->process('GET', '/files/a%2Fb/%D0%90+%252F%2500');
+
+        $this->assertSame(
+            ['folder' => 'a/b', 'name' => 'А+%2F%00'],
+            $this->next->last()->getAttribute(RequestAttribute::PARAMS),
+        );
+    }
+
     public function testParameterDecodingToControlCharacterIsRejected(): void
     {
         $this->router->get('/files/{name}', [TestController::class, 'show']);

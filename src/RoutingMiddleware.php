@@ -38,7 +38,7 @@ final readonly class RoutingMiddleware implements MiddlewareInterface
     {
         $method = $request->getMethod();
         $sentPath = RequestPath::sent($request);
-        $result = $this->router->resolve($method, self::decodeNonAscii($sentPath));
+        $result = $this->router->resolve($method, RequestPath::forMatching($sentPath));
 
         if ($result instanceof NotFound) {
             throw new RouteNotFoundException($method, $sentPath);
@@ -47,12 +47,13 @@ final readonly class RoutingMiddleware implements MiddlewareInterface
             throw new MethodNotAllowedException($method, $sentPath, $result->allowedMethods);
         }
 
-        $params = array_map(rawurldecode(...), $result->params);
-
-        foreach ($params as $name => $value) {
+        $params = [];
+        foreach ($result->params as $name => $value) {
+            $value = rawurldecode($value);
             if (preg_match('/[\x00-\x1F\x7F]/', $value) === 1) {
                 throw new InvalidRouteParameterException($method, $sentPath, $name);
             }
+            $params[$name] = $value;
         }
 
         $route = $result->route;
@@ -62,26 +63,12 @@ final readonly class RoutingMiddleware implements MiddlewareInterface
             ->withAttribute(RequestAttribute::ROUTE_NAME, $route->name)
             ->withAttribute(RequestAttribute::ROUTE_ATTRIBUTES, $route->attributes);
 
+        if ($route->middlewares === []) {
+            return $handler->handle($request);
+        }
+
         return (new MiddlewarePipeline($this->container, $handler))
             ->addFromArray($route->middlewares)
             ->handle($request);
-    }
-
-    /**
-     * Decodes only percent-encoded non-ASCII bytes: routes like "/café" match, while escapes of
-     * ASCII characters such as "%2F", "%61" or "%00" stay, so the router sees the same path
-     * structure as every other middleware. Parameters are decoded after matching.
-     */
-    private static function decodeNonAscii(string $path): string
-    {
-        if (!str_contains($path, '%')) {
-            return $path;
-        }
-
-        return preg_replace_callback(
-            '/(?:%[89A-Fa-f][0-9A-Fa-f])+/',
-            static fn(array $bytes): string => rawurldecode($bytes[0]),
-            $path
-        ) ?? $path;
     }
 }

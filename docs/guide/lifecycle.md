@@ -53,6 +53,8 @@ Every configuration error surfaces here, in the constructor, before any request 
 |---------|-----------|
 | No container passed and `solophp/container` not installed | `RuntimeException` |
 | A provider without a public `register()` method | `InvalidArgumentException` |
+| Resolving the built-in `RoutingMiddleware` before the router is built | `LogicException` |
+| The cache would overwrite the routes file | `InvalidArgumentException` |
 | `routesPath` does not exist | `RuntimeException` |
 | `routes.php` does not return a callable | `UnexpectedValueException` |
 | Invalid routes, such as a duplicate name or path | `InvalidArgumentException` from `build()` |

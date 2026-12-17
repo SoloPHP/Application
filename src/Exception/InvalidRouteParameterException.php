@@ -16,7 +16,7 @@ final class InvalidRouteParameterException extends RoutingException
                 'Route parameter "%s" in %s %s decodes to a control character',
                 $parameter,
                 self::printable($method),
-                $path,
+                self::printable($path),
             ),
             400,
         );

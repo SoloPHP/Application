@@ -142,7 +142,8 @@ final class ApplicationIntegrationTest extends TestCase
 
     public function testFallbackUsesTheRoutingErrorMiddlewareFromTheContainer(): void
     {
-        $app = $this->app();
+        // This container allows a different middleware under a class ID. Solo Container 4 checks the type.
+        $app = $this->app(new FactoryContainer());
         $app->container->set(RoutingErrorMiddleware::class, fn() => new class implements MiddlewareInterface {
             public function process(
                 ServerRequestInterface $request,

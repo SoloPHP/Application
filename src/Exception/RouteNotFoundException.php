@@ -11,6 +11,6 @@ final class RouteNotFoundException extends RoutingException
 {
     public function __construct(string $method, string $path)
     {
-        parent::__construct(sprintf('No route matches %s %s', self::printable($method), $path), 404);
+        parent::__construct(sprintf('No route matches %s %s', self::printable($method), self::printable($path)), 404);
     }
 }

@@ -77,7 +77,7 @@ public function __construct(string $method, string $path, string $parameter)
 
 A route parameter decodes to a control character, such as NUL or a line break: status `400`, no headers. Message: `Route parameter "name" in GET /files/a%00b decodes to a control character`.
 
-Messages escape control characters in the method, so a request cannot break a log line.
+Messages escape control characters in the method and path to keep each message on one log line.
 
 ## Other exceptions
 
@@ -87,6 +87,8 @@ Configuration errors and invalid handlers or middleware are reported with SPL ex
 |-----------|-----------|------|
 | `RuntimeException` | `Application` constructor | No container passed and `solophp/container` not installed |
 | `InvalidArgumentException` | `Application` constructor | A provider has no public `register()` method |
+| `InvalidArgumentException` | `Application` constructor | The cache would overwrite the routes file |
+| `LogicException` | Built-in `RoutingMiddleware` factory | A provider or route definition resolves it before the router is built |
 | `RuntimeException` | `Application` constructor | The routes file is not found |
 | `UnexpectedValueException` | `Application` constructor | The routes file does not return a callable |
 | `InvalidArgumentException` | `Application` constructor, from Solo Router | Invalid routes, such as a duplicate name or path |

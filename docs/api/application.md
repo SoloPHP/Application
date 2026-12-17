@@ -35,6 +35,8 @@ Throws:
 
 - `RuntimeException` if no container is passed and `solophp/container` is not installed;
 - `InvalidArgumentException` if a provider has no public `register()` method;
+- `LogicException` if the built-in `RoutingMiddleware` is resolved before the router is built;
+- `InvalidArgumentException` if the cache would overwrite the routes file;
 - `RuntimeException` if the routes file is not found, or the route cache file cannot be written;
 - `UnexpectedValueException` if the routes file does not return a callable;
 - `InvalidArgumentException` from Solo Router for invalid routes, such as a duplicate name or path;

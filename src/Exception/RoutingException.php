@@ -53,7 +53,7 @@ abstract class RoutingException extends RuntimeException
     }
 
     /**
-     * The value with control characters escaped, so a request method cannot break a log line.
+     * Escape control characters in the request method and path to keep each message on one log line.
      */
     protected static function printable(string $value): string
     {

@@ -24,6 +24,7 @@ final class DelegatingContainer implements WritableContainerInterface
         $this->inner = new Container();
     }
 
+    /** @param callable $factory Forwarded unchanged, so the inner container supplies the argument. */
     public function set(string $id, callable $factory): void
     {
         $this->inner->set($id, $factory);

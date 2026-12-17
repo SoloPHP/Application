@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Solo\Application\Tests;
 
 use InvalidArgumentException;
+use LogicException;
 use Nyholm\Psr7\Factory\Psr17Factory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
@@ -111,6 +113,16 @@ final class ApplicationTest extends TestCase
         new Application(new Config('/app', '/nonexistent/routes.php', [], []), $this->createContainer());
     }
 
+    public function testResolvingRoutingMiddlewareWhileRegisteringRoutesExplainsBootOrder(): void
+    {
+        $routes = '<?php return fn($r, $c) => $c->get(Solo\Application\RoutingMiddleware::class);';
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('RoutingMiddleware cannot be resolved before the router is built');
+
+        new Application($this->createConfig(routes: $routes), $this->createContainer());
+    }
+
     public function testConstructorRejectsRoutesFileThatDoesNotReturnCallable(): void
     {
         $this->expectException(UnexpectedValueException::class);
@@ -180,6 +192,49 @@ final class ApplicationTest extends TestCase
         $this->assertInstanceOf(Matched::class, $result);
         $this->assertSame('App\ShowUser', $result->route->handler);
         $this->assertSame(['id' => '7'], $result->params);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function conflictingCachePaths(): array
+    {
+        return [
+            'same path' => ['%s/%s'],
+            'relative segment' => ['%s/./%s'],
+            'file URI' => ['file://%s/%s'],
+        ];
+    }
+
+    #[DataProvider('conflictingCachePaths')]
+    public function testRouteCacheCannotOverwriteTheRoutesFile(string $pattern): void
+    {
+        $routes = '<?php return fn($r) => $r->get("/users", "users");';
+        $file = $this->createConfig(routes: $routes)->routesPath;
+        $cache = sprintf($pattern, dirname($file), basename($file));
+
+        try {
+            new Application(new Config('/app', $file, [], [], $cache), $this->createContainer());
+            $this->fail('The routes file was accepted as its own cache');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('routesCachePath', $e->getMessage());
+        }
+
+        $this->assertSame($routes, file_get_contents($file));
+    }
+
+    public function testRebuildsAnIncompatibleCacheInADifferentFile(): void
+    {
+        $cache = sys_get_temp_dir() . '/test_routes_cache_' . uniqid() . '.php';
+        $this->routesFiles[] = $cache;
+        file_put_contents($cache, '<?php return ["format" => -1];');
+        $config = $this->createConfig(
+            routes: '<?php return fn($r) => $r->get("/users", "users");',
+            routesCachePath: $cache,
+        );
+
+        new Application($config, $this->createContainer());
+        $cached = new Application(new Config('/app', '/missing.php', [], [], $cache), $this->createContainer());
+
+        $this->assertInstanceOf(Matched::class, $cached->router->resolve('GET', '/users'));
     }
 
     public function testHandleReturnsResponseWithoutEmitting(): void

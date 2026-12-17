@@ -16,7 +16,7 @@ All three are in `Solo\Application\Exception` and extend `RoutingException`, a `
 - the headers the response must carry: `getHeaders()`, such as `['Allow' => ['GET', 'HEAD']]`;
 - `applyTo($response)`, which puts both on a response and keeps its body and other headers.
 
-`MethodNotAllowedException::getAllowedMethods()` lists the allowed methods. Messages name the request, such as `No route matches GET /missing`, with control characters in the method escaped, so they are safe to write to a log line.
+`MethodNotAllowedException::getAllowedMethods()` lists the allowed methods. Messages name the request, such as `No route matches GET /missing`, and escape control characters in the method and path to keep the message on one log line.
 
 There are three ways to turn these exceptions into responses.
 
@@ -113,7 +113,9 @@ A handler that takes the status from `getCode()` gets it right, but has to add `
 
 `Application::handle()` answers a `RoutingException` that nothing caught with the `RoutingErrorMiddleware` from the container. It wraps the whole pipeline, so none of your middleware see that response: with neither of the options above, CORS headers, security headers and access logs miss `404`, `405` and `400` responses.
 
-Because the fallback is taken from the container, a provider can register its own middleware under the `RoutingErrorMiddleware` ID. It replaces the fallback and, if you list `RoutingErrorMiddleware::class`, the listed middleware as well:
+With `solophp/container` 4, use [your own error middleware](/features/routing-errors#rendering-errors-yourself) before routing. The container requires the service under `RoutingErrorMiddleware::class` to be an instance of that final class.
+
+If your container accepts a different implementation under a class name, a provider can replace both the fallback and any listed `RoutingErrorMiddleware::class` entry with the same service.
 
 ```php
 $container->set(

@@ -18,7 +18,7 @@ final class MethodNotAllowedException extends RoutingException
             sprintf(
                 'Method %s is not allowed for %s; allowed: %s',
                 self::printable($method),
-                $path,
+                self::printable($path),
                 implode(', ', $allowedMethods),
             ),
             405,
