@@ -63,7 +63,7 @@ With `solophp/container`, `set()` replaces an earlier factory for the same ID, s
 
 ## Services that need the router
 
-`Application` registers `Solo\Router\Router` after the providers and routes have run. Resolve the router and `RoutingMiddleware` in a factory that runs after bootstrap. Resolving the built-in `RoutingMiddleware` during provider or route registration throws `LogicException`.
+`Application` registers `Solo\Router\Router` after the providers and routes have run, so resolve the router and `RoutingMiddleware` in a factory that runs later. Resolving the built-in `RoutingMiddleware` during provider or route registration throws `LogicException`.
 
 For example, [Solo Router 4.1 and later](https://solophp.github.io/Router/features/url-generation) provides a URL generator that takes the built router.
 

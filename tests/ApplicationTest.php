@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Solo\Application\Tests;
 
+use ErrorException;
 use InvalidArgumentException;
 use LogicException;
 use Nyholm\Psr7\Factory\Psr17Factory;
@@ -171,10 +172,28 @@ final class ApplicationTest extends TestCase
         $this->assertTrue($container->get('loaded'));
     }
 
+    public function testMissingRouteCacheIsCreatedWithoutWarnings(): void
+    {
+        $cache = $this->createCachePath();
+        $config = $this->createConfig(routesCachePath: $cache);
+
+        // A custom error handler also receives warnings suppressed with @.
+        set_error_handler(static function (int $level, string $message): never {
+            throw new ErrorException($message, 0, $level);
+        }, E_WARNING);
+
+        try {
+            new Application($config, $this->createContainer());
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertFileExists($cache);
+    }
+
     public function testRoutesFileRunsOnlyWhenTheRouteCacheIsWritten(): void
     {
-        $cache = sys_get_temp_dir() . '/test_routes_cache_' . uniqid() . '.php';
-        $this->routesFiles[] = $cache;
+        $cache = $this->createCachePath();
         $routes = <<<'PHP'
             <?php return function ($router, $container): void {
                 $router->get('/users/{id}', 'App\ShowUser');
@@ -208,7 +227,7 @@ final class ApplicationTest extends TestCase
     public function testRouteCacheCannotOverwriteTheRoutesFile(string $pattern): void
     {
         $routes = '<?php return fn($r) => $r->get("/users", "users");';
-        $file = $this->createConfig(routes: $routes)->routesPath;
+        $file = $this->createRoutesFile($routes);
         $cache = sprintf($pattern, dirname($file), basename($file));
 
         try {
@@ -223,8 +242,7 @@ final class ApplicationTest extends TestCase
 
     public function testRebuildsAnIncompatibleCacheInADifferentFile(): void
     {
-        $cache = sys_get_temp_dir() . '/test_routes_cache_' . uniqid() . '.php';
-        $this->routesFiles[] = $cache;
+        $cache = $this->createCachePath();
         file_put_contents($cache, '<?php return ["format" => -1];');
         $config = $this->createConfig(
             routes: '<?php return fn($r) => $r->get("/users", "users");',
@@ -319,17 +337,31 @@ final class ApplicationTest extends TestCase
         string $routes = '<?php return function ($router): void {};',
         ?string $routesCachePath = null,
     ): Config {
-        $routesFile = sys_get_temp_dir() . '/test_routes_' . uniqid() . '.php';
-        file_put_contents($routesFile, $routes);
-        $this->routesFiles[] = $routesFile;
-
         return new Config(
             basePath: '/app',
-            routesPath: $routesFile,
+            routesPath: $this->createRoutesFile($routes),
             providers: $providers,
             middleware: $middleware,
             routesCachePath: $routesCachePath,
         );
+    }
+
+    private function createRoutesFile(string $routes): string
+    {
+        $file = sys_get_temp_dir() . '/test_routes_' . uniqid() . '.php';
+        file_put_contents($file, $routes);
+        $this->routesFiles[] = $file;
+
+        return $file;
+    }
+
+    /** A path for a route cache file, deleted after the test */
+    private function createCachePath(): string
+    {
+        $cache = sys_get_temp_dir() . '/test_routes_cache_' . uniqid() . '.php';
+        $this->routesFiles[] = $cache;
+
+        return $cache;
     }
 
     private function createContainer(

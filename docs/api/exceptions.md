@@ -87,9 +87,9 @@ Configuration errors and invalid handlers or middleware are reported with SPL ex
 |-----------|-----------|------|
 | `RuntimeException` | `Application` constructor | No container passed and `solophp/container` not installed |
 | `InvalidArgumentException` | `Application` constructor | A provider has no public `register()` method |
-| `InvalidArgumentException` | `Application` constructor | The cache would overwrite the routes file |
 | `LogicException` | Built-in `RoutingMiddleware` factory | A provider or route definition resolves it before the router is built |
 | `RuntimeException` | `Application` constructor | The routes file is not found |
+| `InvalidArgumentException` | `Application` constructor | The cache would overwrite the routes file |
 | `UnexpectedValueException` | `Application` constructor | The routes file does not return a callable |
 | `InvalidArgumentException` | `Application` constructor, from Solo Router | Invalid routes, such as a duplicate name or path |
 | `LogicException` | `Application` constructor, from Solo Router | The route cache is written and a route holds a closure or another object |

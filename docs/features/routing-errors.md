@@ -113,9 +113,11 @@ A handler that takes the status from `getCode()` gets it right, but has to add `
 
 `Application::handle()` answers a `RoutingException` that nothing caught with the `RoutingErrorMiddleware` from the container. It wraps the whole pipeline, so none of your middleware see that response: with neither of the options above, CORS headers, security headers and access logs miss `404`, `405` and `400` responses.
 
-With `solophp/container` 4, use [your own error middleware](/features/routing-errors#rendering-errors-yourself) before routing. The container requires the service under `RoutingErrorMiddleware::class` to be an instance of that final class.
-
 If your container accepts a different implementation under a class name, a provider can replace both the fallback and any listed `RoutingErrorMiddleware::class` entry with the same service.
+
+::: warning Solo Container 4
+The example below is incompatible with `solophp/container` 4. It [checks the service type](/features/service-providers#replacing-services) and requires an instance of the final class `RoutingErrorMiddleware`. To customize responses, place [your own error middleware](#rendering-errors-yourself) before `RoutingMiddleware`.
+:::
 
 ```php
 $container->set(
